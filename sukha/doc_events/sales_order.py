@@ -1,4 +1,5 @@
 import frappe
+from sukha.address_sync import validate_sales_order_addresses
 
 def before_insert(self,method):
     if self.items and self.items[0].blanket_order:
@@ -8,6 +9,8 @@ def before_insert(self,method):
         self.plc_conversion_rate = frappe.db.get_value("Quotation",cs.custom_quotation,"plc_conversion_rate")
 
 def validate(self, method):
+    validate_sales_order_addresses(self)
+
     # Update Sales Order header fields from first item's Cost Sheet
     if self.items and self.items[0].custom_cost_sheet:
         cs = frappe.get_doc("Cost Sheet", self.items[0].custom_cost_sheet)

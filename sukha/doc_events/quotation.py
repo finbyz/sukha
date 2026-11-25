@@ -1,6 +1,7 @@
 from frappe.model.mapper import get_mapped_doc
 import frappe
 from frappe.utils import flt
+from frappe.contacts.doctype.address.address import get_address_display
 
 def validate(doc,method):
     for row in doc.items:
@@ -224,6 +225,29 @@ def make_blanket_order(source_name, target_doc=None):
         target.from_date = frappe.utils.today()
         target.to_date = frappe.utils.add_months(frappe.utils.today(), 12)
 
+        # Buyer and Shipping address. The links are excluded from automatic
+        # mapping (field_no_map) so a link already chosen on an existing target
+        # draft is kept. The formatted text is built from the selected Address,
+        # because the field names differ (address_display -> address,
+        # shipping_address -> custom_shipping_address) and no browser event runs
+        # after server-side mapping. Notify has no Quotation source, so it is
+        # left for the user to select on the Blanket Order.
+        address_pairs = (
+            # (quotation link, blanket order link, blanket order formatted field)
+            ("customer_address", "customer_address", "address"),
+            ("shipping_address_name", "shipping_address_name", "custom_shipping_address"),
+        )
+        for source_link, target_link, target_detail in address_pairs:
+            if target.get(target_link):
+                # Deliberate target selection: keep it, fill its text only if empty.
+                if not target.get(target_detail):
+                    target.set(target_detail, get_address_display(target.get(target_link)))
+                continue
+
+            address_name = source.get(source_link)
+            target.set(target_link, address_name)
+            target.set(target_detail, get_address_display(address_name) if address_name else "")
+
     def update_item(source_item, target_item, source_parent):
         target_item.item_code = source_item.item_code
         target_item.item_name = source_item.item_name
@@ -251,7 +275,7 @@ def make_blanket_order(source_name, target_doc=None):
         {
             "Quotation": {
                 "doctype": "Blanket Order",
-                "field_no_map": ["naming_series"],
+                "field_no_map": ["naming_series", "customer_address", "shipping_address_name"],
             },
             "Quotation Item": {
                 "doctype": "Blanket Order Item",

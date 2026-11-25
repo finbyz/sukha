@@ -34,59 +34,14 @@ frappe.ui.form.on("Blanket Order", {
     customer(frm) {
         if (!frm.doc.taxes_and_charges) select_blanket_order_taxes(frm);
     },
-	customer_address:function(frm){
-		if (frm.doc.customer_address) {
-			frappe.call({
-				method: "frappe.contacts.doctype.address.address.get_address_display",
-				args: { address_dict: frm.doc.customer_address },
-				callback: function (r) {
-					if (r.message) {
-						frm.set_value(
-							"address",
-							frappe.utils.html2text(r.message)
-						);
-					}
-				},
-			});
-		} else {
-			frm.set_value("address", "");
-		}
+	customer_address(frm) {
+		update_address_display(frm, "customer_address", "address");
 	},
-	shipping_address_name:function(frm){
-		if (frm.doc.shipping_address_name) {
-			frappe.call({
-				method: "frappe.contacts.doctype.address.address.get_address_display",
-				args: { address_dict: frm.doc.shipping_address_name },
-				callback: function (r) {
-					if (r.message) {
-						frm.set_value(
-							"custom_shipping_address",
-							frappe.utils.html2text(r.message)
-						);
-					}
-				},
-			});
-		} else {
-			frm.set_value("custom_shipping_address", "");
-		}
+	shipping_address_name(frm) {
+		update_address_display(frm, "shipping_address_name", "custom_shipping_address");
 	},
-	notify_address_name:function(frm){
-		if (frm.doc.notify_address_name) {
-			frappe.call({
-				method: "frappe.contacts.doctype.address.address.get_address_display",
-				args: { address_dict: frm.doc.notify_address_name },
-				callback: function (r) {
-					if (r.message) {
-						frm.set_value(
-							"notify_company_address",
-							frappe.utils.html2text(r.message)
-						);
-					}
-				},
-			});
-		} else {
-			frm.set_value("notify_company_address", "");
-		}
+	notify_address_name(frm) {
+		update_address_display(frm, "notify_address_name", "notify_company_address");
 	},
 	setup: function (frm) {
         frm.cscript.tax_table = "Sales Taxes and Charges";
@@ -168,6 +123,31 @@ frappe.ui.form.on("Blanket Order", {
         if (!frm.doc.taxes_and_charges) select_blanket_order_taxes(frm);
     }
 });
+
+// Fill a formatted address field from its selected Address, for immediate feedback.
+// The server sync on save is authoritative. The formatted HTML is kept as is so
+// address lines, Phone and Email stay on separate lines in the Text Editor field.
+// A response is applied only if the link still holds the Address that started the
+// request, so a slow earlier response cannot overwrite a later choice or a clear.
+function update_address_display(frm, link_field, display_field) {
+	if (frm.doc.docstatus !== 0) return;
+
+	const address = frm.doc[link_field];
+	if (!address) {
+		if (frm.doc[display_field]) frm.set_value(display_field, "");
+		return;
+	}
+
+	frappe
+		.call({
+			method: "frappe.contacts.doctype.address.address.get_address_display",
+			args: { address_dict: address },
+		})
+		.then((r) => {
+			if (frm.doc[link_field] !== address) return;
+			frm.set_value(display_field, r.message || "");
+		});
+}
 
 frappe.ui.form.on('Blanket Order Item', {
     rate: function(frm, cdt, cdn) {

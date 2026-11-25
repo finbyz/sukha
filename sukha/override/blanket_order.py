@@ -3,11 +3,13 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 from frappe.model.mapper import get_mapped_doc
+from frappe.contacts.doctype.address.address import get_address_display
 from erpnext.stock.get_item_details import get_item_defaults
 from erpnext.setup.utils import get_exchange_rate
 from erpnext.controllers.taxes_and_totals import calculate_taxes_and_totals
 from erpnext.controllers.accounts_controller import get_taxes_and_charges
 from erpnext.manufacturing.doctype.blanket_order.blanket_order import BlanketOrder
+from sukha.address_sync import validate_blanket_order_addresses
 
 
 TAX_AMOUNT_FIELDS = (
@@ -74,6 +76,31 @@ def preview_blanket_order_taxes(doc):
     }
 
 
+# (blanket order link, blanket order formatted field, sales order link, sales order formatted field)
+BO_TO_SO_ADDRESS_MAP = (
+	("customer_address", "address", "customer_address", "address_display"),
+	("shipping_address_name", "custom_shipping_address", "shipping_address_name", "shipping_address"),
+	("notify_address_name", "notify_company_address", "custom_notify_address_name", "custom_notify_company_address"),
+)
+
+
+def map_sales_order_addresses(source_doc, target_doc):
+	"""Copy Buyer, Shipping and Notify address from a Blanket Order to a new Sales Order.
+
+	Field names differ between the two DocTypes, so get_mapped_doc does not copy the
+	formatted text. The BO text is kept as the snapshot so PI and SI match; it is
+	rebuilt from the selected Address only when the BO text is empty. Each party is
+	independent: a blank link stays blank, with no fallback to another party.
+	"""
+	for bo_link, bo_detail, so_link, so_detail in BO_TO_SO_ADDRESS_MAP:
+		address_name = source_doc.get(bo_link)
+		target_doc.set(so_link, address_name)
+		if not address_name:
+			target_doc.set(so_detail, "")
+			continue
+		target_doc.set(so_detail, source_doc.get(bo_detail) or get_address_display(address_name))
+
+
 @frappe.whitelist()
 def make_order(source_name, target_doctype=None, selected_items=None, country=None):
 	doctype = target_doctype
@@ -100,6 +127,8 @@ def make_order(source_name, target_doctype=None, selected_items=None, country=No
 			target_doc.currency = source_doc.currency
 		if hasattr(source_doc, "conversion_rate"):
 			target_doc.conversion_rate = source_doc.conversion_rate
+		if doctype == "Sales Order":
+			map_sales_order_addresses(source_doc, target_doc)
 
 	def update_item(source, target, source_parent):
 		target_qty = source.get("qty") - source.get("ordered_qty")
@@ -165,6 +194,7 @@ class CustomBlanketOrder(BlanketOrder):
 			for tax in get_taxes_and_charges("Sales Taxes and Charges Template", self.taxes_and_charges):
 				self.append("taxes", tax)
 		calculate_blanket_order_taxes(self)
+		validate_blanket_order_addresses(self)
 
 	def set_price_list_and_exchange_rate(self):
 		"""Set currency and conversion rate similar to Quotation"""

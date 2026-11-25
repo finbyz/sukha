@@ -1,4 +1,8 @@
 frappe.ui.form.on("Sales Order", {
+    // Buyer and Shipping text on Sales Order are filled by ERPNext's own handlers.
+    custom_notify_address_name(frm) {
+        update_so_notify_address_display(frm);
+    },
     refresh: function(frm) {
         if (!frm.doc.customer) return;
 
@@ -50,3 +54,28 @@ frappe.ui.form.on("Sales Order", {
         });
     }
 });
+
+// Fill the Notify formatted address from its own selected Address (never from
+// customer_address), for immediate feedback. The server sync on save is
+// authoritative. A response is applied only if the link still holds the Address
+// that started the request, so a slow earlier response cannot overwrite a later
+// choice or a clear.
+function update_so_notify_address_display(frm) {
+    if (frm.doc.docstatus !== 0) return;
+
+    const address = frm.doc.custom_notify_address_name;
+    if (!address) {
+        if (frm.doc.custom_notify_company_address) frm.set_value("custom_notify_company_address", "");
+        return;
+    }
+
+    frappe
+        .call({
+            method: "frappe.contacts.doctype.address.address.get_address_display",
+            args: { address_dict: address },
+        })
+        .then((r) => {
+            if (frm.doc.custom_notify_address_name !== address) return;
+            frm.set_value("custom_notify_company_address", r.message || "");
+        });
+}

@@ -195,7 +195,15 @@ class CustomBlanketOrder(BlanketOrder):
 				self.append("taxes", tax)
 		calculate_blanket_order_taxes(self)
 		validate_blanket_order_addresses(self)
-
+  
+	def validate_duplicate_items(self):
+		pass
+		# item_list = []
+		# for item in self.items:
+		# 	if item.item_code in item_list:
+		# 		frappe.throw(_("Note: Item {0} added multiple times").format(frappe.bold(item.item_code)))
+		# 	item_list.append(item.item_code)
+   
 	def set_price_list_and_exchange_rate(self):
 		"""Set currency and conversion rate similar to Quotation"""
 		if self.blanket_order_type == "Selling" and self.customer:

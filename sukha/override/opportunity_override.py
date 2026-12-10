@@ -1,5 +1,18 @@
 import frappe
 from frappe import _
+from erpnext.crm.doctype.opportunity.opportunity import Opportunity
+
+
+class CustomOpportunity(Opportunity):
+	def validate_status_against_quotations(self, quotation_status: str | None) -> None:
+		"""Sukha converts Inquiries through Cost Sheets, not ERPNext Quotations, so users must be
+		able to set "Converted" / "Quotation" by hand. Keep ERPNext's other two rules."""
+		if self.status == "Lost" and quotation_status:
+			frappe.throw(_("Cannot declare as Lost because an active Quotation exists."))
+
+		if quotation_status == "Converted" and self.status != "Converted":
+			frappe.throw(_("Status cannot be changed because an ordered Quotation exists."))
+
 
 @frappe.whitelist()
 def create_prospect_from_opportunity(opportunity_name, lead_name, prospect_name, create_contact=False, prospect_type=None):

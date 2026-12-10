@@ -262,6 +262,8 @@ def make_blanket_order(source_name, target_doc=None):
         target_item.custom_packing_type = source_item.custom_packing_type
         target_item.custom_standard_packing = source_item.custom_standard_packing
         target_item.custom_packing_unit_size_kg = source_item.custom_packing_unit_size
+        target_item.custom_quotation_item = source_item.name
+
     def update_item_payment_schedule(source_item, target_item, source_parent):
         target_item.due_date = source_item.due_date
         target_item.invoice_portion = source_item.invoice_portion

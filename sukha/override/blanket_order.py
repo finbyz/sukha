@@ -10,6 +10,7 @@ from erpnext.controllers.taxes_and_totals import calculate_taxes_and_totals
 from erpnext.controllers.accounts_controller import get_taxes_and_charges
 from erpnext.manufacturing.doctype.blanket_order.blanket_order import BlanketOrder
 from sukha.address_sync import validate_blanket_order_addresses
+from sukha.blanket_order_rows import get_bo_rows, get_row_ordered_qty
 
 
 TAX_AMOUNT_FIELDS = (
@@ -74,6 +75,38 @@ def preview_blanket_order_taxes(doc):
         "total_taxes_and_charges": doc.get("total_taxes_and_charges") or 0,
         "base_total_taxes_and_charges": doc.get("base_total_taxes_and_charges") or 0,
     }
+
+
+@frappe.whitelist()
+def apply_price_list(
+    doc,
+    item_name=None,
+    reset_party_values=False,
+    reset_plc_conversion_rate=False,
+    reset_conversion_rate=False,
+    reset_rate=False,
+):
+    """ERPNext's Blanket Order price-list refresh, but rows priced from a Quotation or Cost Sheet
+    keep their agreed Rate. The price-list rate is still shown in Price List Rate. A row whose
+    Rate is empty (new row, or item changed) still takes the price-list rate."""
+    from erpnext.manufacturing.doctype.blanket_order import blanket_order_pricing
+
+    result = blanket_order_pricing.apply_price_list(
+        doc=doc,
+        item_name=item_name,
+        reset_party_values=reset_party_values,
+        reset_plc_conversion_rate=reset_plc_conversion_rate,
+        reset_conversion_rate=reset_conversion_rate,
+        reset_rate=reset_rate,
+    )
+
+    rows = {row.get("name"): row for row in (frappe.parse_json(doc).get("items") or [])}
+    for child in result.get("children") or []:
+        row = rows.get(child.get("name")) or {}
+        if flt(row.get("rate")) and (row.get("custom_quotation_item") or row.get("custom_cost_sheet")):
+            child.pop("rate", None)
+            child.pop("base_rate", None)
+    return result
 
 
 # (blanket order link, blanket order formatted field, sales order link, sales order formatted field)
@@ -159,10 +192,21 @@ def make_order(source_name, target_doctype=None, selected_items=None, country=No
 		"Blanket Order",
 		source_name,
 		{
-			"Blanket Order": {"doctype": doctype, "postprocess": update_doc},
+			"Blanket Order": {
+				"doctype": doctype,
+				"postprocess": update_doc,
+				# The PI series (MFG-BLR-) is not valid for Sales Order / Quotation / Purchase Order.
+				"field_no_map": ["naming_series"],
+			},
 			"Blanket Order Item": {
 				"doctype": doctype + " Item",
-				"field_map": {"rate": "blanket_order_rate", "parent": "blanket_order", "base_rate": "base_rate", "custom_cost_sheet": "custom_cost_sheet"},
+				"field_map": {
+					"rate": "blanket_order_rate",
+					"parent": "blanket_order",
+					"name": "custom_blanket_order_item",
+					"base_rate": "base_rate",
+					"custom_cost_sheet": "custom_cost_sheet",
+				},
 				"postprocess": update_item,
 				"condition": item_condition,
 			},
@@ -197,12 +241,18 @@ class CustomBlanketOrder(BlanketOrder):
 		validate_blanket_order_addresses(self)
   
 	def validate_duplicate_items(self):
-		pass
-		# item_list = []
-		# for item in self.items:
-		# 	if item.item_code in item_list:
-		# 		frappe.throw(_("Note: Item {0} added multiple times").format(frappe.bold(item.item_code)))
-		# 	item_list.append(item.item_code)
+		# Selling PIs may repeat an Item Code; Sales Orders link to the exact PI row.
+		# Purchasing keeps the standard rule because Purchase Orders still match by Item Code.
+		if self.blanket_order_type != "Selling":
+			super().validate_duplicate_items()
+
+	def update_ordered_qty(self):
+		if self.blanket_order_type != "Selling":
+			return super().update_ordered_qty()
+
+		ordered = get_row_ordered_qty(self.name, get_bo_rows(self.name))
+		for d in self.items:
+			d.db_set("ordered_qty", ordered.get(d.name, 0))
    
 	def set_price_list_and_exchange_rate(self):
 		"""Set currency and conversion rate similar to Quotation"""

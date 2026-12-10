@@ -326,11 +326,14 @@ erpnext.blanket_order_custom.render_item_table = function (dialog, frm, country_
 					<td style="text-align:center;">
 						<input type="checkbox" class="item-select-checkbox" data-name="${item.name}" ${checked}>
 					</td>
-					<td>${frappe.utils.escape_html(item.item_code || "")}</td>
-					<td>${frappe.utils.escape_html(item.item_name || "")}</td>
+					<td style="text-align:center;">${item.idx}</td>
+					<td>${frappe.utils.escape_html(item.item_code || "")}<br><span class="text-muted">${frappe.utils.escape_html(item.item_name || "")}</span></td>
+					<td>${frappe.utils.escape_html(item.custom_packing_type || "")}${item.custom_standard_packing ? `<br><span class="text-muted">${frappe.utils.escape_html(item.custom_standard_packing)}</span>` : ""}</td>
 					<td>${frappe.utils.escape_html(item.custom_final_country_of_destination || "")}</td>
+					<td style="text-align:right;">${format_currency(item.rate, frm.doc.currency)}</td>
 					<td style="text-align:right;">${item.qty}</td>
 					<td style="text-align:right;">${item.ordered_qty || 0}</td>
+					<td style="text-align:right;">${flt(item.qty) - flt(item.ordered_qty)}</td>
 				</tr>
 			`;
 		})
@@ -342,15 +345,18 @@ erpnext.blanket_order_custom.render_item_table = function (dialog, frm, country_
 			<thead>
 				<tr>
 					<th style="width:40px;"><input type="checkbox" id="select-all-items"></th>
-					<th>${__("Item Code")}</th>
-					<th>${__("Item Name")}</th>
+					<th>${__("Row")}</th>
+					<th>${__("Item")}</th>
+					<th>${__("Packing")}</th>
 					<th>${__("Destination")}</th>
+					<th>${__("Rate")}</th>
 					<th>${__("Qty")}</th>
 					<th>${__("Ordered Qty")}</th>
+					<th>${__("Remaining")}</th>
 				</tr>
 			</thead>
 			<tbody>
-				${rows || `<tr><td colspan="6" style="text-align:center;">${__("No items found")}</td></tr>`}
+				${rows || `<tr><td colspan="9" style="text-align:center;">${__("No items found")}</td></tr>`}
 			</tbody>
 		</table>
 		</div>

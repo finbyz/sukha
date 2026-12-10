@@ -164,14 +164,23 @@ doc_events = {
     },
     "Sales Order":{
         "validate": "sukha.doc_events.sales_order.validate",
-        "before_insert":"sukha.doc_events.sales_order.before_insert"
-    }
+        "before_insert":"sukha.doc_events.sales_order.before_insert",
+        "before_validate": "sukha.doc_events.chemical_qty_sync.before_validate",
+    },
+    "Delivery Note": {
+        "before_validate": "sukha.doc_events.chemical_qty_sync.before_validate",
+    },
+    "Sales Invoice": {
+        "before_validate": "sukha.doc_events.chemical_qty_sync.before_validate",
+    },
 }
 # Override standard ERPNext methods
 override_doctype_class = {
     "Lead": "sukha.override.lead_override.CustomLead",
     "Item":"sukha.override.item.Item",
-    "Blanket Order": "sukha.override.blanket_order.CustomBlanketOrder"
+    "Blanket Order": "sukha.override.blanket_order.CustomBlanketOrder",
+    "Sales Order": "sukha.override.sales_order.CustomSalesOrder",
+    "Opportunity": "sukha.override.opportunity_override.CustomOpportunity",
 }
 
 # Override whitelisted methods
@@ -184,6 +193,7 @@ override_whitelisted_methods = {
     "erpnext.controllers.item_variant.create_multiple_variants": "sukha.override.item_varient.create_multiple_variants",
     "erpnext.controllers.item_variant.enqueue_multiple_variant_creation": "sukha.override.item_varient.enqueue_multiple_variant_creation",
     "erpnext.manufacturing.doctype.blanket_order.blanket_order.make_order": "sukha.override.blanket_order.make_order",
+    "erpnext.manufacturing.doctype.blanket_order.blanket_order.apply_price_list": "sukha.override.blanket_order.apply_price_list",
 }
 
 # Add a Connections tab on Prospect showing linked Opportunities (Inquiries)

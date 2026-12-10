@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import flt
 from sukha.address_sync import validate_sales_order_addresses
 
 def before_insert(self,method):
@@ -33,11 +34,38 @@ def validate(self, method):
             if value is not None:
                 self.set(so_field, value)
     
-    # Update item-level fields from each item's Cost Sheet
+    set_row_packing_values(self)
+
+
+# Kg per stock UOM. Other UOMs are left blank rather than guessed.
+KG_PER_UOM = {"MT": 1000, "Kg": 1, "KG": 1, "Kgs": 1}
+
+
+def set_row_packing_values(self):
+    """Packing figures for each row from its own Cost Sheet and its own quantity.
+
+    Cost Sheet total_quantity / total_weight_mt are MT for the whole costing, so they are
+    not used as this row's Kg quantity. Pack counts are not rounded.
+    """
     for row in self.items:
-        if row.custom_cost_sheet:
-            doc = frappe.get_doc("Cost Sheet", row.custom_cost_sheet)
-            row.custom_total_number_of_fcl = doc.total_fcl
-            row.custom_standard_packing_size_kg = doc.packing_unit_size
-            row.custom_qty_stuffed_in_one_fcl_kg = doc.total_quantity
-            row.custom_total_quantity_kg = doc.total_quantity
+        if not row.custom_cost_sheet:
+            continue
+        cs = frappe.db.get_value(
+            "Cost Sheet",
+            row.custom_cost_sheet,
+            ["total_fcl", "packing_unit_size", "units_per_fcl"],
+            as_dict=True,
+        )
+        if not cs:
+            continue
+        unit_kg = flt(cs.packing_unit_size)
+        row.custom_total_number_of_fcl = cs.total_fcl
+        row.custom_standard_packing_size_kg = unit_kg
+        row.custom_qty_stuffed_in_one_fcl_kg = flt(cs.units_per_fcl) * unit_kg
+
+        factor = KG_PER_UOM.get(row.stock_uom)
+        stock_qty = flt(row.stock_qty) or flt(row.qty) * flt(row.conversion_factor or 1)
+        row.custom_total_quantity_kg = stock_qty * factor if factor else 0
+        row.custom_no_of_packs = (
+            flt(row.custom_total_quantity_kg / unit_kg, 3) if factor and unit_kg else 0
+        )

@@ -11,7 +11,7 @@ fixtures = [
     {"dt": "Custom Field", "filters": [["module", "in", ["Sukha"]]]},
     {"dt": "Property Setter", "filters": [["module", "in", ["Sukha"]]]},
 ]
-required_apps = ["Chemical"]
+required_apps = ["finbyz/chemical"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [

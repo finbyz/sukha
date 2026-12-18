@@ -27,14 +27,14 @@ frappe.ui.form.on("Sales Order", {
                     frm.set_df_property("custom_freight_charges", "hidden", 1);
                     frm.set_df_property("custom_container_requirement", "hidden", 1);
                     frm.set_df_property("custom_docuements", "hidden", 1);
-                    frm.set_df_property("custom_section_break_4ukfq", "reqd", 1);
+                    // frm.set_df_property("custom_section_break_4ukfq", "reqd", 1);
 
                 }
                 else if (category === "Merchant") {
                     frm.set_df_property("custom_freight_charges", "hidden", 1);
                     frm.set_df_property("custom_container_requirement", "hidden", 0);
                     frm.set_df_property("custom_docuements", "hidden", 1);
-                    frm.set_df_property("custom_section_break_4ukfq", "reqd", 1);
+                    // frm.set_df_property("custom_section_break_4ukfq", "reqd", 1);
 
                         
                 }
@@ -44,7 +44,7 @@ frappe.ui.form.on("Sales Order", {
                 frm.set_df_property("custom_freight_charges", "hidden", 0);
                 frm.set_df_property("custom_container_requirement", "hidden", 0);
                 frm.set_df_property("custom_docuements", "hidden", 0);
-                frm.set_df_property("custom_section_break_4ukfq", "reqd", 0);
+                // frm.set_df_property("custom_section_break_4ukfq", "reqd", 0);
             }
 
             frm.refresh_fields([
